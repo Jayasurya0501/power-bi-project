@@ -1,0 +1,166 @@
+================================================================
+  POWER QUERY M SCRIPTS — Power BI Sales Analytics Project
+================================================================
+  Apply these in Power BI → Transform Data (Power Query Editor)
+================================================================
+
+
+-- ── SALES_DATA TABLE ─────────────────────────────────────────
+
+let
+    Source = Excel.Workbook(File.Contents("PowerBI_Analytics_Dataset.xlsx"), null, true),
+    Sales_Sheet = Source{[Item="Sales_Data",Kind="Sheet"]}[Data],
+    Promoted_Headers = Table.PromoteHeaders(Sales_Sheet, [PromoteAllScalars=true]),
+
+    // Set correct data types
+    Changed_Types = Table.TransformColumnTypes(Promoted_Headers, {
+        {"Order_ID",      type text},
+        {"Order_Date",    type date},
+        {"Customer_ID",   type text},
+        {"Product_ID",    type text},
+        {"Region_ID",     type text},
+        {"Quantity",      Int64.Type},
+        {"Unit_Price",    type number},
+        {"Discount",      type number},
+        {"Sales_Amount",  type number},
+        {"Profit",        type number}
+    }),
+
+    // Add Year and Month columns for time slicing
+    Add_Year = Table.AddColumn(Changed_Types, "Year",
+        each Date.Year([Order_Date]), Int64.Type),
+
+    Add_Month = Table.AddColumn(Add_Year, "Month_Name",
+        each Date.ToText([Order_Date], "MMM"), type text),
+
+    Add_Month_Num = Table.AddColumn(Add_Month, "Month_Number",
+        each Date.Month([Order_Date]), Int64.Type),
+
+    Add_Quarter = Table.AddColumn(Add_Month_Num, "Quarter",
+        each "Q" & Text.From(Date.QuarterOfYear([Order_Date])), type text),
+
+    // Add Discount Band column
+    Add_Discount_Band = Table.AddColumn(Add_Quarter, "Discount_Band",
+        each if [Discount] = 0 then "No Discount"
+             else if [Discount] <= 0.05 then "Low (5%)"
+             else if [Discount] <= 0.10 then "Medium (10%)"
+             else "High (15-20%)", type text),
+
+    // Sort by date
+    Sorted = Table.Sort(Add_Discount_Band, {{"Order_Date", Order.Ascending}})
+in
+    Sorted
+
+
+-- ── PRODUCTS TABLE ───────────────────────────────────────────
+
+let
+    Source = Excel.Workbook(File.Contents("PowerBI_Analytics_Dataset.xlsx"), null, true),
+    Products_Sheet = Source{[Item="Products",Kind="Sheet"]}[Data],
+    Promoted_Headers = Table.PromoteHeaders(Products_Sheet, [PromoteAllScalars=true]),
+
+    Changed_Types = Table.TransformColumnTypes(Promoted_Headers, {
+        {"Product_ID",    type text},
+        {"Product_Name",  type text},
+        {"Category",      type text},
+        {"Sub_Category",  type text},
+        {"Unit_Price",    type number},
+        {"Cost_Price",    type number},
+        {"Brand",         type text}
+    }),
+
+    // Add margin column
+    Add_Margin = Table.AddColumn(Changed_Types, "Product_Margin %",
+        each Number.Round((([Unit_Price] - [Cost_Price]) / [Unit_Price]) * 100, 1),
+        type number),
+
+    // Add price tier
+    Add_Price_Tier = Table.AddColumn(Add_Margin, "Price_Tier",
+        each if [Unit_Price] < 1000 then "Budget"
+             else if [Unit_Price] < 5000 then "Mid-Range"
+             else if [Unit_Price] < 20000 then "Premium"
+             else "Enterprise", type text)
+in
+    Add_Price_Tier
+
+
+-- ── CUSTOMERS TABLE ──────────────────────────────────────────
+
+let
+    Source = Excel.Workbook(File.Contents("PowerBI_Analytics_Dataset.xlsx"), null, true),
+    Customers_Sheet = Source{[Item="Customers",Kind="Sheet"]}[Data],
+    Promoted_Headers = Table.PromoteHeaders(Customers_Sheet, [PromoteAllScalars=true]),
+
+    Changed_Types = Table.TransformColumnTypes(Promoted_Headers, {
+        {"Customer_ID",   type text},
+        {"Customer_Name", type text},
+        {"Gender",        type text},
+        {"Age",           Int64.Type},
+        {"City",          type text},
+        {"State",         type text},
+        {"Email",         type text},
+        {"Segment",       type text}
+    }),
+
+    // Add Age Group column
+    Add_Age_Group = Table.AddColumn(Changed_Types, "Age_Group",
+        each if [Age] < 30 then "18-29"
+             else if [Age] < 40 then "30-39"
+             else if [Age] < 50 then "40-49"
+             else "50+", type text),
+
+    // Remove email (not needed in analytics)
+    Remove_Email = Table.RemoveColumns(Add_Age_Group, {"Email"})
+in
+    Remove_Email
+
+
+-- ── REGIONS TABLE ────────────────────────────────────────────
+
+let
+    Source = Excel.Workbook(File.Contents("PowerBI_Analytics_Dataset.xlsx"), null, true),
+    Regions_Sheet = Source{[Item="Regions",Kind="Sheet"]}[Data],
+    Promoted_Headers = Table.PromoteHeaders(Regions_Sheet, [PromoteAllScalars=true]),
+
+    Changed_Types = Table.TransformColumnTypes(Promoted_Headers, {
+        {"Region_ID",      type text},
+        {"Region_Name",    type text},
+        {"Zone",           type text},
+        {"State",          type text},
+        {"Manager",        type text},
+        {"Target_Sales",   type number}
+    })
+in
+    Changed_Types
+
+
+-- ── DATE TABLE (create via DAX, not Power Query) ─────────────
+--
+-- In Power BI Desktop → Modeling → New Table, paste:
+--
+-- Date_Table =
+-- VAR MinDate = MIN(Sales_Data[Order_Date])
+-- VAR MaxDate = MAX(Sales_Data[Order_Date])
+-- RETURN
+-- ADDCOLUMNS(
+--     CALENDAR(MinDate, MaxDate),
+--     "Year",         YEAR([Date]),
+--     "Month_Number", MONTH([Date]),
+--     "Month_Name",   FORMAT([Date], "MMM YYYY"),
+--     "Month_Short",  FORMAT([Date], "MMM"),
+--     "Quarter",      "Q" & QUARTER([Date]),
+--     "Week_Number",  WEEKNUM([Date]),
+--     "Day_Name",     FORMAT([Date], "DDD"),
+--     "Is_Weekend",   IF(WEEKDAY([Date],2) >= 6, TRUE, FALSE)
+-- )
+--
+-- Then mark it as a Date Table:
+-- Table Tools → Mark as Date Table → Select "Date" column
+--
+================================================================
+  HOW TO APPLY IN POWER BI:
+  1. Home → Transform Data → Opens Power Query Editor
+  2. Select a table → Advanced Editor
+  3. Paste the relevant M code
+  4. Click Done → Close & Apply
+================================================================

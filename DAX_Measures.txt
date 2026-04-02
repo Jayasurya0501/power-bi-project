@@ -1,0 +1,163 @@
+================================================================
+  DAX MEASURES — Power BI Sales Analytics Project
+  Dataset: PowerBI_Analytics_Dataset.xlsx
+================================================================
+
+-----------------------------------------------------------------
+TABLE: Sales_Measures (Create a new table called "Sales_Measures")
+-----------------------------------------------------------------
+
+-- ── BASIC KPIs ──────────────────────────────────────────────
+
+Total Revenue =
+SUM(Sales_Data[Sales_Amount])
+
+Total Profit =
+SUM(Sales_Data[Profit])
+
+Total Orders =
+COUNTROWS(Sales_Data)
+
+Total Quantity =
+SUM(Sales_Data[Quantity])
+
+Avg Order Value =
+DIVIDE([Total Revenue], [Total Orders], 0)
+
+Avg Unit Price =
+AVERAGE(Sales_Data[Unit_Price])
+
+Avg Discount =
+AVERAGE(Sales_Data[Discount])
+
+
+-- ── PROFIT ANALYSIS ─────────────────────────────────────────
+
+Profit Margin % =
+DIVIDE([Total Profit], [Total Revenue], 0) * 100
+
+Gross Profit =
+[Total Revenue] - [Total Profit]
+
+Profit Per Order =
+DIVIDE([Total Profit], [Total Orders], 0)
+
+
+-- ── TIME INTELLIGENCE ───────────────────────────────────────
+
+Revenue LY =
+CALCULATE([Total Revenue], SAMEPERIODLASTYEAR(Date_Table[Date]))
+
+YoY Growth % =
+DIVIDE([Total Revenue] - [Revenue LY], [Revenue LY], 0) * 100
+
+Revenue MTD =
+TOTALMTD([Total Revenue], Date_Table[Date])
+
+Revenue QTD =
+TOTALQTD([Total Revenue], Date_Table[Date])
+
+Revenue YTD =
+TOTALYTD([Total Revenue], Date_Table[Date])
+
+Revenue Rolling 3M =
+CALCULATE(
+    [Total Revenue],
+    DATESINPERIOD(Date_Table[Date], LASTDATE(Date_Table[Date]), -3, MONTH)
+)
+
+
+-- ── REGIONAL ANALYSIS ───────────────────────────────────────
+
+Revenue vs Target =
+[Total Revenue] - SUM(Regions[Target_Sales])
+
+Target Achievement % =
+DIVIDE([Total Revenue], SUM(Regions[Target_Sales]), 0) * 100
+
+Revenue by Region =
+CALCULATE([Total Revenue], ALLEXCEPT(Sales_Data, Sales_Data[Region_ID]))
+
+
+-- ── PRODUCT ANALYSIS ────────────────────────────────────────
+
+Top Product =
+TOPN(1, ALL(Products[Product_Name]), [Total Revenue], DESC)
+
+Product Rank =
+RANKX(ALL(Products[Product_Name]), [Total Revenue],, DESC, DENSE)
+
+Revenue % of Total =
+DIVIDE([Total Revenue], CALCULATE([Total Revenue], ALL(Sales_Data)), 0) * 100
+
+Cumulative Revenue =
+CALCULATE(
+    [Total Revenue],
+    FILTER(
+        ALL(Products[Product_Name]),
+        [Product Rank] <= MAX([Product Rank])
+    )
+)
+
+
+-- ── CUSTOMER ANALYSIS ───────────────────────────────────────
+
+Unique Customers =
+DISTINCTCOUNT(Sales_Data[Customer_ID])
+
+Revenue per Customer =
+DIVIDE([Total Revenue], [Unique Customers], 0)
+
+Repeat Customers =
+CALCULATE(
+    DISTINCTCOUNT(Sales_Data[Customer_ID]),
+    FILTER(
+        VALUES(Sales_Data[Customer_ID]),
+        CALCULATE(COUNTROWS(Sales_Data)) > 1
+    )
+)
+
+Top Customer Revenue =
+CALCULATE(
+    [Total Revenue],
+    TOPN(1, ALL(Customers[Customer_Name]), [Total Revenue], DESC)
+)
+
+
+-- ── DISCOUNT ANALYSIS ───────────────────────────────────────
+
+Revenue Lost to Discount =
+SUMX(
+    Sales_Data,
+    Sales_Data[Quantity] * Sales_Data[Unit_Price] * Sales_Data[Discount]
+)
+
+High Discount Orders =
+CALCULATE(
+    [Total Orders],
+    Sales_Data[Discount] >= 0.15
+)
+
+Orders with No Discount =
+CALCULATE(
+    [Total Orders],
+    Sales_Data[Discount] = 0
+)
+
+
+-- ── DYNAMIC TITLES (for report visuals) ─────────────────────
+
+Selected Region Title =
+"Sales Performance: " & SELECTEDVALUE(Regions[Region_Name], "All Regions")
+
+Selected Year Title =
+"Revenue Trend — " & SELECTEDVALUE(Date_Table[Year], "All Years")
+
+
+================================================================
+  HOW TO ADD MEASURES IN POWER BI:
+  1. Go to Modeling tab → New Measure
+  2. Paste one measure at a time
+  3. Group them under a "Sales_Measures" table
+  4. Use in visuals via the Fields pane
+================================================================
