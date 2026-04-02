@@ -146,8 +146,9 @@ Follow the Dashboard Pages section above to build each page.
 
 ## 👤 Author
 
-**Gobinath** | MCA Student, Kongu Engineering College  
-Reg. No: 24MCR026 | Erode, Tamil Nadu
+**JAYASURYA** | MCA Student, KGISL COLLEGE
+Reg. No: 23MCA018 | COIMBATORE, Tamil Nadu
+
 
 ---
 
